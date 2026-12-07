@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>时间查看器</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --fg: #f2f4f8;
+    --muted: #8a93a6;
+    --accent: #5aa9ff;
+    --panel: #181b22;
+  }
+  body.light {
+    --bg: #f4f5f7;
+    --fg: #15181e;
+    --muted: #5d6575;
+    --accent: #1a6fd6;
+    --panel: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: background .3s, color .3s;
+    user-select: none;
+  }
+  .date {
+    font-size: clamp(20px, 3.2vw, 40px);
+    color: var(--muted);
+    letter-spacing: .05em;
+  }
+  .time {
+    font-size: clamp(64px, 16vw, 220px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    margin: .1em 0;
+  }
+  .time .sec { color: var(--accent); }
+  .time .colon { opacity: .6; }
+  .time .ampm {
+    font-size: .25em;
+    color: var(--muted);
+    margin-left: .2em;
+    vertical-align: super;
+  }
+  .extra {
+    font-size: clamp(14px, 1.6vw, 20px);
+    color: var(--muted);
+  }
+  .controls {
+    position: fixed;
+    bottom: 20px;
+    display: flex;
+    gap: 10px;
+    opacity: .35;
+    transition: opacity .2s;
+  }
+  .controls:hover { opacity: 1; }
+  button {
+    background: var(--panel);
+    color: var(--fg);
+    border: 1px solid rgba(128,128,128,.3);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  button:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+  <div class="date" id="date"></div>
+  <div class="time" id="time"></div>
+  <div class="extra" id="extra"></div>
+
+  <div class="controls">
+    <button id="fmt">切换 12/24 小时</button>
+    <button id="theme">切换深色/浅色</button>
+    <button id="full">全屏</button>
+  </div>
+
+<script>
+  const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  const pad = n => String(n).padStart(2, '0');
+
+  let use12h = localStorage.getItem('use12h') === '1';
+  if (localStorage.getItem('theme') === 'light') document.body.classList.add('light');
+
+  const dateEl = document.getElementById('date');
+  const timeEl = document.getElementById('time');
+  const extraEl = document.getElementById('extra');
+
+  function dayOfYear(d) {
+    const start = new Date(d.getFullYear(), 0, 1);
+    return Math.floor((d - start) / 86400000) + 1;
+  }
+
+  function weekOfYear(d) {
+    // ISO 8601 周数
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil(((t - yearStart) / 86400000 + 1) / 7);
+  }
+
+  function render() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const mo = now.getMonth() + 1;
+    const d = now.getDate();
+    let h = now.getHours();
+    const m = now.getMinutes();
+    const s = now.getSeconds();
+
+    dateEl.textContent = `${y}年${mo}月${d}日  ${weekdays[now.getDay()]}`;
+
+    let ampm = '';
+    if (use12h) {
+      ampm = h < 12 ? '上午' : '下午';
+      h = h % 12 || 12;
+    }
+    timeEl.innerHTML =
+      `${pad(h)}<span class="colon">:</span>${pad(m)}<span class="colon">:</span><span class="sec">${pad(s)}</span>` +
+      (ampm ? `<span class="ampm">${ampm}</span>` : '');
+
+    const isLeap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    const total = isLeap ? 366 : 365;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    extraEl.textContent = `今年第 ${dayOfYear(now)} / ${total} 天 · 第 ${weekOfYear(now)} 周 · ${tz}`;
+
+    document.title = `${pad(now.getHours())}:${pad(m)}:${pad(s)} - 时间查看器`;
+  }
+
+  // 对齐到整秒刷新，避免跳秒
+  function tick() {
+    render();
+    setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
+  }
+  tick();
+
+  document.getElementById('fmt').onclick = () => {
+    use12h = !use12h;
+    localStorage.setItem('use12h', use12h ? '1' : '0');
+    render();
+  };
+  document.getElementById('theme').onclick = () => {
+    const light = document.body.classList.toggle('light');
+    localStorage.setItem('theme', light ? 'light' : 'dark');
+  };
+  document.getElementById('full').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  };
+</script>
+</body>
+</html>
