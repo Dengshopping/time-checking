@@ -76,6 +76,8 @@
     font-family: inherit;
   }
   button:hover { border-color: var(--accent); }
+  /* 作为桌面壁纸运行时隐藏按钮（由 Windows 托盘菜单控制） */
+  body.wallpaper .controls { display: none; }
 
   /* 指针时钟 */
   .analog {
@@ -160,6 +162,17 @@
     modeBtn.textContent = document.body.classList.contains('analog-mode') ? '切换到数字时钟' : '切换到指针时钟';
   }
   updateModeLabel();
+
+  if (new URLSearchParams(location.search).has('wallpaper')) document.body.classList.add('wallpaper');
+
+  // 供 Windows 壁纸程序调用：applySettings({mode:'analog'|'digital', use12h:true|false, theme:'dark'|'light'})
+  window.applySettings = (o) => {
+    if (o.mode) document.body.classList.toggle('analog-mode', o.mode === 'analog');
+    if (typeof o.use12h === 'boolean') use12h = o.use12h;
+    if (o.theme) document.body.classList.toggle('light', o.theme === 'light');
+    updateModeLabel();
+    render();
+  };
 
   const dateEl = document.getElementById('date');
   const timeEl = document.getElementById('time');
