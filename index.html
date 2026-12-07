@@ -76,14 +76,42 @@
     font-family: inherit;
   }
   button:hover { border-color: var(--accent); }
+
+  /* 指针时钟 */
+  .analog {
+    display: none;
+    width: min(62vh, 80vw);
+    height: min(62vh, 80vw);
+    margin: 2vh 0;
+  }
+  body.analog-mode .analog { display: block; }
+  body.analog-mode .time { display: none; }
+  .analog .face { fill: var(--panel); stroke: rgba(128,128,128,.35); stroke-width: 1.5; }
+  .analog .tick { stroke: var(--muted); stroke-linecap: round; }
+  .analog .tick.major { stroke: var(--fg); }
+  .analog .num { fill: var(--fg); font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+  .analog .hand { stroke: var(--fg); stroke-linecap: round; }
+  .analog .hand.sec { stroke: var(--accent); }
+  .analog .pin { fill: var(--accent); }
+  .analog .digital { fill: var(--muted); font-size: 7px; text-anchor: middle; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
   <div class="date" id="date"></div>
   <div class="time" id="time"></div>
+  <svg class="analog" id="analog" viewBox="0 0 200 200" aria-label="指针时钟">
+    <circle class="face" cx="100" cy="100" r="96"/>
+    <g id="ticks"></g>
+    <text class="digital" id="analogDigital" x="100" y="135"></text>
+    <line class="hand" id="hourHand" x1="100" y1="112" x2="100" y2="52" stroke-width="5"/>
+    <line class="hand" id="minHand" x1="100" y1="116" x2="100" y2="30" stroke-width="3.2"/>
+    <line class="hand sec" id="secHand" x1="100" y1="122" x2="100" y2="22" stroke-width="1.4"/>
+    <circle class="pin" cx="100" cy="100" r="3.5"/>
+  </svg>
   <div class="extra" id="extra"></div>
 
   <div class="controls">
+    <button id="mode">切换到指针时钟</button>
     <button id="fmt">切换 12/24 小时</button>
     <button id="theme">切换深色/浅色</button>
     <button id="full">全屏</button>
@@ -95,6 +123,43 @@
 
   let use12h = localStorage.getItem('use12h') === '1';
   if (localStorage.getItem('theme') === 'light') document.body.classList.add('light');
+  if (localStorage.getItem('mode') === 'analog') document.body.classList.add('analog-mode');
+
+  // 生成表盘刻度与数字
+  (function buildDial() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const g = document.getElementById('ticks');
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0;
+      const a = i * 6 * Math.PI / 180;
+      const r1 = major ? 82 : 86, r2 = 90;
+      const l = document.createElementNS(ns, 'line');
+      l.setAttribute('x1', 100 + r1 * Math.sin(a));
+      l.setAttribute('y1', 100 - r1 * Math.cos(a));
+      l.setAttribute('x2', 100 + r2 * Math.sin(a));
+      l.setAttribute('y2', 100 - r2 * Math.cos(a));
+      l.setAttribute('class', major ? 'tick major' : 'tick');
+      l.setAttribute('stroke-width', major ? 2.2 : 1);
+      g.appendChild(l);
+      if (major) {
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', 100 + 71 * Math.sin(a));
+        t.setAttribute('y', 100 - 71 * Math.cos(a));
+        t.setAttribute('class', 'num');
+        t.textContent = i / 5 || 12;
+        g.appendChild(t);
+      }
+    }
+  })();
+  const hourHand = document.getElementById('hourHand');
+  const minHand = document.getElementById('minHand');
+  const secHand = document.getElementById('secHand');
+  const analogDigital = document.getElementById('analogDigital');
+  const modeBtn = document.getElementById('mode');
+  function updateModeLabel() {
+    modeBtn.textContent = document.body.classList.contains('analog-mode') ? '切换到数字时钟' : '切换到指针时钟';
+  }
+  updateModeLabel();
 
   const dateEl = document.getElementById('date');
   const timeEl = document.getElementById('time');
@@ -134,6 +199,14 @@
       `${pad(h)}<span class="colon">:</span>${pad(m)}<span class="colon">:</span><span class="sec">${pad(s)}</span>` +
       (ampm ? `<span class="ampm">${ampm}</span>` : '');
 
+    // 指针时钟
+    const rot = (el, deg) => el.setAttribute('transform', `rotate(${deg} 100 100)`);
+    const h24 = now.getHours();
+    rot(hourHand, (h24 % 12) * 30 + m * 0.5 + s * (0.5 / 60));
+    rot(minHand, m * 6 + s * 0.1);
+    rot(secHand, s * 6);
+    analogDigital.textContent = `${pad(h)}:${pad(m)}:${pad(s)}${ampm ? ' ' + ampm : ''}`;
+
     const isLeap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     const total = isLeap ? 366 : 365;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
@@ -149,6 +222,11 @@
   }
   tick();
 
+  modeBtn.onclick = () => {
+    const analog = document.body.classList.toggle('analog-mode');
+    localStorage.setItem('mode', analog ? 'analog' : 'digital');
+    updateModeLabel();
+  };
   document.getElementById('fmt').onclick = () => {
     use12h = !use12h;
     localStorage.setItem('use12h', use12h ? '1' : '0');
