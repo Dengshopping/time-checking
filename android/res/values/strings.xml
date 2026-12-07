@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">时钟壁纸</string>
+    <string name="wallpaper_name">时钟壁纸</string>
+    <string name="wallpaper_desc">在桌面和锁屏上实时显示日期和时间（数字/指针时钟）</string>
+</resources>

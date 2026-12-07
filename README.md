@@ -22,3 +22,19 @@ dotnet publish windows/ClockWallpaper/ClockWallpaper.csproj -c Release -o publis
 推送代码后，GitHub Actions 也会在 Windows 上自动编译，在 Actions 页面的 `ClockWallpaper-win-x64` 中下载 exe。
 
 需要 Microsoft Edge WebView2 运行库（Windows 11 自带）。
+
+## 安卓版（`android/`）
+支持 Android 5.0 及以上（包括 arm64 手机和平板），纯 Java 实现，不含原生代码，任何 CPU 架构都能运行。
+
+- **时钟界面**：打开 App 即为全屏时钟（不自动熄屏），点屏幕显示/隐藏按钮：数字/指针时钟、12/24 小时、深色/浅色、设为壁纸。
+- **动态壁纸**：点"设为壁纸"后在系统页面确认，可选主屏幕和/或锁屏。App 里改的样式会同步到壁纸。
+- 壁纸只在可见时每秒刷新，被其他应用遮住时停止，以节省电量。
+
+**安装**：把 `ClockWallpaper.apk` 传到手机上打开，按提示允许"安装未知应用"。
+
+**自己编译**（Ubuntu/Debian，不需要 Android Studio）：
+```
+sudo apt install aapt dalvik-exchange zipalign apksigner android-sdk-platform-23 default-jdk
+android/build.sh
+```
+首次编译会在 `~/.android/clockwallpaper.jks` 生成签名密钥，以后要覆盖更新 App 必须使用同一个密钥。
